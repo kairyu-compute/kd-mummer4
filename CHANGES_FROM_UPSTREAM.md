@@ -18,8 +18,9 @@ Pursuant to Section 4 of the Artistic License 2.0, this document records how `kd
    - Generates relocatable Perl and shell helper scripts (`dnadiff`, `promer`, `mummerplot`, `delta2vcf`, `exact-tandems`) using `FindBin` / `dirname` instead of hardcoded install paths.
 3. **ARM64 CAS yield hint (`include/mummer/dset.hpp`)**:
    - Adds `#elif defined(__aarch64__) || defined(__arm64__) __asm__ __volatile__ ("yield\n");` alongside the existing x86 `pause` hint in `DisjointSets::try_lock`.
-4. **Upstream `promer.pl` placeholder bug fix (`scripts/promer.pl`)**:
+4. **Upstream `promer.pl` bug fixes (`scripts/promer.pl`)**:
    - Fixes missing trailing `@` on `@BIN_DIR@`, `@LIBEXEC_DIR@`, and `@LIB_DIR@` so `promer` resolves its companion binaries instead of failing with literal `@BIN_DIR`.
+   - Passes `-qthreads 1` when invoking `mummer` so translated query sequences stay in input order as required by `postpro` on multi-contig genomes.
 5. **Upstream `--batch` double-suffix-array peak RAM fix (`src/umd/nucmer_main.cc`)**:
    - Calls `aligner.reset()` before `new mummer::nucmer::FileAligner(...)` across reference batches so the previous batch's suffix array is freed before the next batch's suffix array is allocated, preventing 2x peak RAM spikes during `--batch` / `--memory-budget` runs.
 

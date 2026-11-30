@@ -326,7 +326,7 @@ sub main ( )
 
     #-- Run mummer | mgaps and assert return value is zero
     print (STDERR "2,3: RUNNING mummer AND CREATING CLUSTERS\n");
-    open(ALGO_PIPE, "$algo_path $algo -l $size $pfx.aaref $pfx.aaqry |")
+    open(ALGO_PIPE, "$algo_path $algo -qthreads 1 -l $size $pfx.aaref $pfx.aaqry |")
 	or $tigr->bail ("ERROR: could not open $algo_path output pipe $!");
     open(CLUS_PIPE, "| $mgaps_path -l $clus -s $gap -f $diff > $pfx.mgaps")
 	or $tigr->bail ("ERROR: could not open $mgaps_path input pipe $!");
