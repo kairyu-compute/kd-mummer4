@@ -101,9 +101,11 @@ public:
         uint64_t value = mData[id];
         if ((value & lock_flag) || (uint32_t) value != id)
             return false;
-        // On IA32/x64, a PAUSE instruction is recommended for CAS busy loops
+        // On IA32/x64, PAUSE is recommended; on ARM64, YIELD hints CAS spin loops.
         #if defined(__i386__) || defined(__amd64__)
         __asm__ __volatile__ ("pause\n");
+        #elif defined(__aarch64__) || defined(__arm64__)
+        __asm__ __volatile__ ("yield\n");
         #endif
         return mData[id].compare_exchange_strong(value, value | lock_flag);
     }

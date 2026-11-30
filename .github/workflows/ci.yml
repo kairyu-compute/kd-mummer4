@@ -1,0 +1,100 @@
+name: kd-mummer4 CI
+
+on:
+  push:
+    branches:
+      - main
+      - "release/**"
+    tags:
+      - "v*"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-verify:
+    name: ${{ matrix.arch_label }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            arch_label: macos-arm64
+          - os: ubuntu-24.04-arm
+            arch_label: linux-arm64
+          - os: ubuntu-24.04
+            arch_label: linux-x86_64
+
+    steps:
+      - name: Checkout repository with full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install libomp
+
+      - name: Install dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -q -y build-essential perl python3 curl
+
+      - name: Build stock MUMmer 4.0.1 baseline from pinned release tarball
+        run: |
+          curl -sL https://github.com/mummer4/mummer/releases/download/v4.0.1/mummer-4.0.1.tar.gz -o /tmp/mummer-4.0.1.tar.gz
+          EXPECTED="bc20ae2701a0b2e323e4e515b7cfa18a0f0cb34a4ff5844b289b2de0154e3d3e"
+          if command -v sha256sum >/dev/null 2>&1; then
+            ACTUAL=$(sha256sum /tmp/mummer-4.0.1.tar.gz | awk '{print $1}')
+          else
+            ACTUAL=$(shasum -a 256 /tmp/mummer-4.0.1.tar.gz | awk '{print $1}')
+          fi
+          test "$ACTUAL" = "$EXPECTED"
+          mkdir -p /tmp/stock-mummer4-src
+          tar -xzf /tmp/mummer-4.0.1.tar.gz -C /tmp/stock-mummer4-src --strip-components=1
+          cd /tmp/stock-mummer4-src
+          ./configure --prefix=/tmp/stock-mummer4-inst
+          make -j4
+          make install
+          /tmp/stock-mummer4-inst/bin/nucmer --version
+
+      - name: Build kd-mummer4 portable C++17 std::thread mode (HAVE_OPENMP=0)
+        run: |
+          make clean
+          make -j4 HAVE_OPENMP=0 stage STAGE_DIR=/tmp/kd-mummer4-dist | tee build.log
+          if grep -E "march=native|mcpu=native" build.log; then
+            echo "ERROR: non-portable native CPU flag detected"
+            exit 1
+          fi
+          /tmp/kd-mummer4-dist/kd-mummer4 --version
+          /tmp/kd-mummer4-dist/kd-mummer4 --doctor
+
+      - name: Verify minimal dynamic linkage (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          otool -L /tmp/kd-mummer4-dist/kd-mummer4 /tmp/kd-mummer4-dist/libexec/nucmer
+
+      - name: Verify minimal dynamic linkage (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          ldd /tmp/kd-mummer4-dist/kd-mummer4 /tmp/kd-mummer4-dist/libexec/nucmer
+
+      - name: Run differential parity suite (HAVE_OPENMP=0)
+        run: |
+          python3 tests/ci_kd_mummer4_parity.py \
+            --stock-bin /tmp/stock-mummer4-inst/bin \
+            --kd-bin /tmp/kd-mummer4-dist
+
+      - name: Verify opt-in OpenMP build and parity (HAVE_OPENMP=1)
+        run: |
+          make clean
+          make -j4 HAVE_OPENMP=1 stage STAGE_DIR=/tmp/kd-mummer4-dist-omp
+          /tmp/kd-mummer4-dist-omp/kd-mummer4 --doctor
+          python3 tests/ci_kd_mummer4_parity.py \
+            --stock-bin /tmp/stock-mummer4-inst/bin \
+            --kd-bin /tmp/kd-mummer4-dist-omp

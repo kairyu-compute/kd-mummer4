@@ -16,3 +16,7 @@ compile
 test-driver
 compile_commands.json
 .deps
+
+__pycache__/
+*.pyc
+build/

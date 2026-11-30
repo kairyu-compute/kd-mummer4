@@ -20,9 +20,9 @@ use Foundation;
 use File::Spec::Functions;
 use strict;
 
-my $BIN_DIR = '@BIN_DIR';
-my $AUX_BIN_DIR = '@LIBEXEC_DIR';
-my $LIB_DIR = '@LIB_DIR';
+my $BIN_DIR = '@BIN_DIR@';
+my $AUX_BIN_DIR = '@LIBEXEC_DIR@';
+my $LIB_DIR = '@LIB_DIR@';
 
 #-- Set up the program path names
 my $algo_path = "$BIN_DIR/@MUMMER@";
